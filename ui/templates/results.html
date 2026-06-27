@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Results — Job Matching Agent{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3><i class="bi bi-list-check"></i> Job Matches</h3>
+    <div>
+        <a href="/dashboard" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> Dashboard
+        </a>
+        {% if jobs %}
+        <a href="/api/export-csv" class="btn btn-outline-success btn-sm ms-1">
+            <i class="bi bi-download"></i> Export CSV
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Filter tabs -->
+<ul class="nav nav-pills mb-4" id="categoryTabs">
+    <li class="nav-item">
+        <a class="nav-link {% if not active_category %}active{% endif %}" href="/results">
+            All <span class="badge bg-dark ms-1">{{ total_count }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if active_category == 'Fit' %}active{% endif %}" href="/results?category=Fit">
+            <i class="bi bi-check-circle"></i> Fit
+            <span class="badge badge-fit ms-1">{{ fit_count }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if active_category == 'Stretch' %}active{% endif %}" href="/results?category=Stretch">
+            <i class="bi bi-arrow-up-circle"></i> Stretch
+            <span class="badge badge-stretch ms-1">{{ stretch_count }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if active_category == 'Creative' %}active{% endif %}" href="/results?category=Creative">
+            <i class="bi bi-lightbulb"></i> Creative
+            <span class="badge badge-creative ms-1">{{ creative_count }}</span>
+        </a>
+    </li>
+</ul>
+
+<!-- Progressive polling banner -->
+<div id="pollingBanner" class="alert alert-info d-none">
+    <div class="d-flex align-items-center">
+        <div class="spinner-border spinner-border-sm text-info me-2" role="status"></div>
+        <span>Updating results... <span id="pollingCount">0</span> jobs found so far.</span>
+    </div>
+</div>
+
+{% if jobs %}
+<div id="jobList">
+    {% for job in jobs %}
+    {% set job_id_str = job.id | string %}
+    {% set match_pct = (job.match_score * 100) | round(1) %}
+    {% set semantic_pct = (job.semantic_score * 100) | round(1) %}
+    {% set keyword_pct = (job.keyword_score * 100) | round(1) %}
+    {% set semantic_width = (job.semantic_score * 100) | int %}
+    {% set keyword_width = (job.keyword_score * 100) | int %}
+    {% set category_lower = job.category | lower %}
+
+    <div class="card mb-3 shadow-sm border-0 card-{{ category_lower }}"
+         id="job-{{ job_id_str }}">
+        <div class="card-body">
+            <div class="row">
+                <!-- Left: job info -->
+                <div class="col-md-8">
+                    <h5 class="card-title mb-1">
+                        {{ job.title }}
+                        <span class="badge badge-{{ category_lower }} ms-2"
+                              style="font-size:0.7rem;">{{ job.category }}</span>
+                    </h5>
+                    <p class="text-muted mb-2">
+                        <i class="bi bi-building"></i> {{ job.company }}
+                        {% if job.location %}
+                        &nbsp;&middot;&nbsp;
+                        <i class="bi bi-geo-alt"></i> {{ job.location }}
+                        {% endif %}
+                        &nbsp;&middot;&nbsp;
+                        <i class="bi bi-globe"></i> {{ job.source }}
+                    </p>
+                    <p class="card-text mb-2">{{ job.summary }}</p>
+                    {% if job.url %}
+                    <a href="{{ job.url }}" target="_blank" rel="noopener noreferrer"
+                       class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-box-arrow-up-right"></i> View Listing
+                    </a>
+                    {% endif %}
+                </div>
+
+                <!-- Right: scores and feedback -->
+                <div class="col-md-4 text-end">
+                    <!-- Overall match score -->
+                    <div class="mb-2">
+                        <span class="fw-bold fs-4
+                            {% if job.match_score >= 0.75 %}text-success
+                            {% elif job.match_score >= 0.55 %}text-warning
+                            {% else %}text-danger{% endif %}">
+                            {{ match_pct }}%
+                        </span>
+                        <br><small class="text-muted">Match Score</small>
+                    </div>
+
+                    <!-- Semantic score bar -->
+                    <div class="score-bar mb-1"
+                         title="Semantic: {{ semantic_pct }}%">
+                        <div class="score-fill
+                            {% if job.semantic_score >= 0.7 %}high
+                            {% elif job.semantic_score >= 0.5 %}medium
+                            {% else %}low{% endif %}"
+                             data-width="{{ semantic_width }}">
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mb-1">
+                        Semantic: {{ semantic_pct }}%
+                    </small>
+
+                    <!-- Keyword score bar -->
+                    <div class="score-bar mb-1"
+                         title="Keyword: {{ keyword_pct }}%">
+                        <div class="score-fill
+                            {% if job.keyword_score >= 0.7 %}high
+                            {% elif job.keyword_score >= 0.5 %}medium
+                            {% else %}low{% endif %}"
+                             data-width="{{ keyword_width }}">
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mb-2">
+                        Keyword: {{ keyword_pct }}%
+                    </small>
+                   
+                    <!-- Feedback buttons -->
+                    <div class="mt-2" id="feedback-group-{{ job_id_str }}">
+                        <button type="button"
+                                class="feedback-btn {% if job.user_feedback == 1 %}active-up{% endif %}"
+                                data-job-id="{{ job_id_str }}"
+                                data-rating="1"
+                                title="Good match"
+                                id="up-{{ job_id_str }}">
+                            <i class="bi bi-hand-thumbs-up-fill"></i>
+                        </button>
+                        <button type="button"
+                                class="feedback-btn {% if job.user_feedback == -1 %}active-down{% endif %}"
+                                data-job-id="{{ job_id_str }}"
+                                data-rating="-1"
+                                title="Poor match"
+                                id="down-{{ job_id_str }}">
+                            <i class="bi bi-hand-thumbs-down-fill"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center py-5">
+    <i class="bi bi-inbox" style="font-size:3rem;color:#adb5bd;"></i>
+    <p class="text-muted mt-3">No job results yet. Go to the
+        <a href="/dashboard">dashboard</a> to upload your CV and search.
+    </p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    "use strict";
+
+    // ── Set score bar widths from data attributes ─────────────────
+    document.querySelectorAll('.score-fill[data-width]').forEach(function(el) {
+        el.style.width = el.getAttribute('data-width') + '%';
+    });
+
+    // ── Feedback via AJAX ─────────────────────────────────────────
+    document.querySelectorAll('.feedback-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            var jobId = parseInt(this.getAttribute('data-job-id'), 10);
+            var rating = parseInt(this.getAttribute('data-rating'), 10);
+            sendFeedback(jobId, rating);
+        });
+    });
+
+    function sendFeedback(jobId, rating) {
+        fetch('/api/feedback', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({job_id: jobId, rating: rating})
+        })
+        .then(function(resp) { return resp.json(); })
+        .then(function(data) {
+            if (data.status === 'ok') {
+                var upBtn = document.getElementById('up-' + jobId);
+                var downBtn = document.getElementById('down-' + jobId);
+                if (upBtn) upBtn.classList.remove('active-up');
+                if (downBtn) downBtn.classList.remove('active-down');
+                if (rating === 1 && upBtn) upBtn.classList.add('active-up');
+                if (rating === -1 && downBtn) downBtn.classList.add('active-down');
+                showToast(rating === 1 ? 'Marked as good match' : 'Marked as poor match');
+            }
+        })
+        .catch(function(err) {
+            console.error('Feedback error:', err);
+            showToast('Failed to save feedback', true);
+        });
+    }
+
+    // ── Toast notification ────────────────────────────────────────
+    function showToast(message, isError) {
+        var existing = document.getElementById('feedbackToast');
+        if (existing) existing.remove();
+        var toast = document.createElement('div');
+        toast.id = 'feedbackToast';
+        toast.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;' +
+            'padding:12px 24px;border-radius:8px;color:#fff;font-size:0.9rem;' +
+            'box-shadow:0 4px 12px rgba(0,0,0,0.15);transition:opacity 0.5s;' +
+            'background:' + (isError ? '#dc3545' : '#198754') + ';';
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(function() {
+            toast.style.opacity = '0';
+            setTimeout(function() { toast.remove(); }, 500);
+        }, 2000);
+    }
+
+    // ── Progressive polling ───────────────────────────────────────
+    var sessionStatus = "{{ session_status|default('') }}";
+    var pollInterval = null;
+
+    function startPolling() {
+        var banner = document.getElementById('pollingBanner');
+        if (banner) banner.classList.remove('d-none');
+        pollInterval = setInterval(function() {
+            fetch('/api/search-status')
+            .then(function(resp) { return resp.json(); })
+            .then(function(data) {
+                var countEl = document.getElementById('pollingCount');
+                if (countEl) countEl.textContent = data.total_found || 0;
+                if (data.status === 'done' || data.status === 'error') {
+                    clearInterval(pollInterval);
+                    if (banner) banner.classList.add('d-none');
+                    window.location.href = '/results';
+                }
+            })
+            .catch(function() {
+                clearInterval(pollInterval);
+                if (banner) banner.classList.add('d-none');
+            });
+        }, 3000);
+    }
+
+    if (sessionStatus === 'running' || sessionStatus === 'pending') {
+        startPolling();
+    }
+
+})();
+</script>
+{% endblock %}

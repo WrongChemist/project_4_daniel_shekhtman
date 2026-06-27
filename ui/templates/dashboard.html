@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Job Matching Agent{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Left column: CV Upload -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-file-earmark-arrow-up"></i> Upload Your CV</h5>
+            </div>
+            <div class="card-body">
+                <form id="cvForm" method="POST" action="/upload-cv" enctype="multipart/form-data">
+                    <div class="upload-zone mb-3" id="dropZone"
+                         onclick="document.getElementById('cvFile').click()">
+                        <i class="bi bi-cloud-arrow-up" style="font-size:2.5rem;color:#6c757d;"></i>
+                        <p class="mt-2 mb-1 text-muted">
+                            Drag &amp; drop your CV here, or click to browse
+                        </p>
+                        <small class="text-muted">Supports .txt, .pdf, .doc, .docx (text extracted as plain text)</small>
+                        <input type="file" class="d-none" id="cvFile" name="cv_file"
+                               accept=".txt,.pdf,.doc,.docx">
+                    </div>
+                    <p id="fileNameDisplay" class="text-success fw-semibold d-none">
+                        <i class="bi bi-file-check"></i> <span></span>
+                    </p>
+                    <button type="submit" class="btn btn-primary w-100" id="uploadBtn">
+                        <i class="bi bi-upload"></i> Upload &amp; Parse CV
+                    </button>
+                </form>
+
+                {% if profile %}
+                <hr>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="text-success mb-0">
+                        <i class="bi bi-check-circle-fill"></i> Current Profile
+                    </h6>
+                    <a href="/edit-profile" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-pencil-square"></i> Edit Profile
+                    </a>
+                </div>
+                <p class="mb-1"><strong>File:</strong> {{ profile.filename }}</p>
+                <p class="mb-1"><strong>Uploaded:</strong> {{ profile.uploaded_at }}</p>
+
+                {% if parsed.summary %}
+                <p class="mb-1"><strong>Summary:</strong></p>
+                <p class="text-muted small mb-2">{{ parsed.summary[:200] }}{% if parsed.summary|length > 200 %}...{% endif %}</p>
+                {% endif %}
+
+                {% if parsed.skills %}
+                <p class="mb-1"><strong>Skills:</strong></p>
+                <div class="mb-2">
+                    {% for skill in parsed.skills[:15] %}
+                    <span class="badge bg-secondary me-1 mb-1">{{ skill }}</span>
+                    {% endfor %}
+                    {% if parsed.skills|length > 15 %}
+                    <span class="badge bg-light text-dark">+{{ parsed.skills|length - 15 }} more</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if parsed.keywords %}
+                <p class="mb-1"><strong>Keywords:</strong></p>
+                <div class="mb-2">
+                    {% for kw in parsed.keywords[:10] %}
+                    <span class="badge bg-info text-dark me-1 mb-1">{{ kw }}</span>
+                    {% endfor %}
+                    {% if parsed.keywords|length > 10 %}
+                    <span class="badge bg-light text-dark">+{{ parsed.keywords|length - 10 }} more</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if parsed.desired_roles %}
+                <p class="mb-1"><strong>Desired Roles:</strong></p>
+                <div class="mb-2">
+                    {% for role in parsed.desired_roles[:5] %}
+                    <span class="badge bg-success me-1 mb-1">{{ role }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if parsed.experience %}
+                <p class="mb-1"><strong>Experience:</strong> {{ parsed.experience|length }} entries</p>
+                {% endif %}
+
+                {% if parsed.education %}
+                <p class="mb-1"><strong>Education:</strong> {{ parsed.education|length }} entries</p>
+                {% endif %}
+
+                {% if parsed.certifications %}
+                <p class="mb-1"><strong>Certifications:</strong></p>
+                <div class="mb-2">
+                    {% for cert in parsed.certifications[:5] %}
+                    <span class="badge bg-warning text-dark me-1 mb-1">{{ cert }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="mt-2">
+                    <small class="text-muted">
+                        <i class="bi bi-info-circle"></i>
+                        Click "Edit Profile" to review, correct, or add to the parsed data
+                        before searching for jobs.
+                    </small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right column: Job Search -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-search"></i> Search for Jobs</h5>
+            </div>
+            <div class="card-body">
+                {% if not profile %}
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Please upload your CV first before searching for jobs.
+                </div>
+                {% else %}
+                <form method="POST" action="/search-jobs" id="searchForm">
+                    <div class="mb-3">
+                        <label for="keywords" class="form-label">Search Keywords</label>
+                        <input type="text" class="form-control" id="keywords"
+                               name="keywords" required
+                               placeholder="e.g. Python Developer, Data Engineer"
+                               value="{{ search_keywords|default('') }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="location" class="form-label">Location (optional)</label>
+                        <input type="text" class="form-control" id="location"
+                               name="location"
+                               placeholder="e.g. New York, Remote"
+                               value="{{ search_location|default('') }}">
+                    </div>
+                    <button type="submit" class="btn btn-success w-100" id="searchBtn">
+                        <i class="bi bi-search"></i> Find Matching Jobs
+                    </button>
+                </form>
+                {% endif %}
+
+                {% if session_info %}
+                <hr>
+                <h6><i class="bi bi-clock-history"></i> Latest Search</h6>
+                <p class="mb-1"><strong>Query:</strong> {{ session_info.query_keywords }}</p>
+                <p class="mb-1"><strong>Status:</strong>
+                    {% if session_info.status == 'done' %}
+                    <span class="badge bg-success">{{ session_info.status }}</span>
+                    {% elif session_info.status == 'running' %}
+                    <span class="badge bg-warning text-dark">{{ session_info.status }}</span>
+                    {% elif session_info.status == 'error' %}
+                    <span class="badge bg-danger">{{ session_info.status }}</span>
+                    {% else %}
+                    <span class="badge bg-secondary">{{ session_info.status }}</span>
+                    {% endif %}
+                </p>
+                <p class="mb-1"><strong>Jobs Found:</strong> {{ session_info.total_found }}</p>
+                {% if session_info.status == 'done' and session_info.total_found > 0 %}
+                <a href="/results" class="btn btn-outline-primary btn-sm mt-2">
+                    <i class="bi bi-eye"></i> View Results
+                </a>
+                {% endif %}
+                {% endif %}
+
+                {% if job_counts %}
+                <hr>
+                <h6><i class="bi bi-bar-chart"></i> Match Summary</h6>
+                <div class="row text-center">
+                    <div class="col-4">
+                        <div class="p-2 rounded" style="background:#d1e7dd;">
+                            <h4 class="mb-0 text-success">{{ job_counts.fit }}</h4>
+                            <small class="text-muted">Fit</small>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded" style="background:#fff3cd;">
+                            <h4 class="mb-0 text-warning">{{ job_counts.stretch }}</h4>
+                            <small class="text-muted">Stretch</small>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded" style="background:#e2d9f3;">
+                            <h4 class="mb-0" style="color:#6f42c1;">{{ job_counts.creative }}</h4>
+                            <small class="text-muted">Creative</small>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Drag-and-drop zone
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('cvFile');
+    const fileDisplay = document.getElementById('fileNameDisplay');
+   
+    if (dropZone) {
+        ['dragenter','dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+        });
+        ['dragleave','drop'].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+            });
+        });
+        dropZone.addEventListener('drop', e => {
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                showFileName(e.dataTransfer.files[0].name);
+            }
+        });
+    }
+
+    if (fileInput) {
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length) {
+                showFileName(fileInput.files[0].name);
+            }
+        });
+    }
+
+    function showFileName(name) {
+        fileDisplay.querySelector('span').textContent = name;
+        fileDisplay.classList.remove('d-none');
+    }
+
+    // Show spinner on form submit
+    const cvForm = document.getElementById('cvForm');
+    if (cvForm) {
+        cvForm.addEventListener('submit', () => {
+            document.getElementById('spinnerText').textContent = 'Parsing your CV...';
+            document.getElementById('spinnerOverlay').classList.add('active');
+        });
+    }
+    const searchForm = document.getElementById('searchForm');
+    if (searchForm) {
+        searchForm.addEventListener('submit', () => {
+            document.getElementById('spinnerText').textContent = 'Searching and matching jobs...';
+            document.getElementById('spinnerOverlay').classList.add('active');
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+{% block title %}Edit Profile — Job Matching Agent{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-pencil-square"></i> Review &amp; Edit Your Profile</h5>
+                <a href="/dashboard" class="btn btn-sm btn-outline-light">
+                    <i class="bi bi-arrow-left"></i> Back
+                </a>
+            </div>
+            <div class="card-body">
+                {% if not profile %}
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    No CV uploaded yet. <a href="/dashboard">Upload your CV first.</a>
+                </div>
+                {% else %}
+
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    Review the parsed data below. Edit any fields that were
+                    incorrectly extracted, add missing skills or keywords, then
+                    click <strong>Save &amp; Finalize</strong> to update your profile.
+                </div>
+
+                <form method="POST" action="/save-profile" id="profileForm">
+                    <!-- Summary -->
+                    <div class="mb-4">
+                        <label for="summary" class="form-label fw-bold">
+                            <i class="bi bi-card-text"></i> Professional Summary
+                        </label>
+                        <textarea class="form-control" id="summary" name="summary"
+                                  rows="4" maxlength="2000"
+                                  placeholder="Brief professional summary...">{{ parsed.summary|default('') }}</textarea>
+                        <div class="form-text">
+                            A brief overview of your professional background and goals.
+                        </div>
+                    </div>
+
+                    <!-- Skills -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-tools"></i> Skills
+                            <span class="badge bg-secondary ms-1" id="skillCount">{{ parsed.skills|default([])|length }}</span>
+                        </label>
+                        <div id="skillsContainer" class="mb-2">
+                            {% for skill in parsed.skills|default([]) %}
+                            <span class="badge bg-primary me-1 mb-1 editable-tag" data-field="skills">
+                                {{ skill }}
+                                <button type="button" class="btn-close btn-close-white ms-1"
+                                        style="font-size:0.5rem;" onclick="removeTag(this)"></button>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newSkill"
+                                   placeholder="Type a skill and press Enter or click Add">
+                            <button type="button" class="btn btn-outline-primary"
+                                    onclick="addTag('skills', 'newSkill', 'skillsContainer', 'skillCount')">
+                                <i class="bi bi-plus"></i> Add
+                            </button>
+                        </div>
+                        <input type="hidden" name="skills" id="skillsHidden" value="">
+                    </div>
+
+                    <!-- Keywords -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-tags"></i> Keywords
+                            <span class="badge bg-info text-dark ms-1" id="keywordCount">{{ parsed.keywords|default([])|length }}</span>
+                        </label>
+                        <div id="keywordsContainer" class="mb-2">
+                            {% for kw in parsed.keywords|default([]) %}
+                            <span class="badge bg-info text-dark me-1 mb-1 editable-tag" data-field="keywords">
+                                {{ kw }}
+                                <button type="button" class="btn-close ms-1"
+                                        style="font-size:0.5rem;" onclick="removeTag(this)"></button>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newKeyword"
+                                   placeholder="Type a keyword and press Enter or click Add">
+                            <button type="button" class="btn btn-outline-info"
+                                    onclick="addTag('keywords', 'newKeyword', 'keywordsContainer', 'keywordCount')">
+                                <i class="bi bi-plus"></i> Add
+                            </button>
+                        </div>
+                        <input type="hidden" name="keywords" id="keywordsHidden" value="">
+                    </div>
+
+                    <!-- Desired Roles -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-briefcase"></i> Desired Roles
+                            <span class="badge bg-success ms-1" id="roleCount">{{ parsed.desired_roles|default([])|length }}</span>
+                        </label>
+                        <div id="rolesContainer" class="mb-2">
+                            {% for role in parsed.desired_roles|default([]) %}
+                            <span class="badge bg-success me-1 mb-1 editable-tag" data-field="roles">
+                                {{ role }}
+                                <button type="button" class="btn-close btn-close-white ms-1"
+                                        style="font-size:0.5rem;" onclick="removeTag(this)"></button>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newRole"
+                                   placeholder="e.g. Data Engineer, ML Engineer">
+                            <button type="button" class="btn btn-outline-success"
+                                    onclick="addTag('roles', 'newRole', 'rolesContainer', 'roleCount')">
+                                <i class="bi bi-plus"></i> Add
+                            </button>
+                        </div>
+                        <input type="hidden" name="desired_roles" id="rolesHidden" value="">
+                    </div>
+
+                    <!-- Experience -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-building"></i> Experience
+                        </label>
+                        <div id="experienceContainer">
+                            {% for exp in parsed.experience|default([]) %}
+                            <div class="card mb-2 experience-entry">
+                                <div class="card-body py-2 px-3">
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <input type="text" class="form-control form-control-sm exp-title"
+                                                   value="{{ exp.title|default('') }}" placeholder="Job Title">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input type="text" class="form-control form-control-sm exp-company"
+                                                   value="{{ exp.company|default('') }}" placeholder="Company">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <input type="text" class="form-control form-control-sm exp-duration"
+                                                   value="{{ exp.duration|default('') }}" placeholder="Duration">
+                                        </div>
+                                        <div class="col-md-1 text-end">
+                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    onclick="this.closest('.experience-entry').remove()">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                onclick="addExperience()">
+                            <i class="bi bi-plus"></i> Add Experience
+                        </button>
+                        <input type="hidden" name="experience" id="experienceHidden" value="">
+                    </div>
+
+                    <!-- Education -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-mortarboard"></i> Education
+                        </label>
+                        <div id="educationContainer">
+                            {% for edu in parsed.education|default([]) %}
+                            <div class="card mb-2 education-entry">
+                                <div class="card-body py-2 px-3">
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <input type="text" class="form-control form-control-sm edu-degree"
+                                                   value="{{ edu.degree|default('') }}" placeholder="Degree">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <input type="text" class="form-control form-control-sm edu-institution"
+                                                   value="{{ edu.institution|default('') }}" placeholder="Institution">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <input type="text" class="form-control form-control-sm edu-year"
+                                                   value="{{ edu.year|default('') }}" placeholder="Year">
+                                        </div>
+                                        <div class="col-md-1 text-end">
+                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    onclick="this.closest('.education-entry').remove()">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                onclick="addEducation()">
+                            <i class="bi bi-plus"></i> Add Education
+                        </button>
+                        <input type="hidden" name="education" id="educationHidden" value="">
+                    </div>
+
+                    <!-- Certifications -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-award"></i> Certifications
+                            <span class="badge bg-warning text-dark ms-1" id="certCount">{{ parsed.certifications|default([])|length }}</span>
+                        </label>
+                        <div id="certsContainer" class="mb-2">
+                            {% for cert in parsed.certifications|default([]) %}
+                            <span class="badge bg-warning text-dark me-1 mb-1 editable-tag" data-field="certs">
+                                {{ cert }}
+                                <button type="button" class="btn-close ms-1"
+                                        style="font-size:0.5rem;" onclick="removeTag(this)"></button>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newCert"
+                                   placeholder="e.g. AWS Solutions Architect, PMP">
+                            <button type="button" class="btn btn-outline-warning"
+                                    onclick="addTag('certs', 'newCert', 'certsContainer', 'certCount')">
+                                <i class="bi bi-plus"></i> Add
+                            </button>
+                        </div>
+                        <input type="hidden" name="certifications" id="certsHidden" value="">
+                    </div>
+
+                    <!-- Languages -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="bi bi-translate"></i> Languages
+                            <span class="badge bg-dark ms-1" id="langCount">{{ parsed.languages|default([])|length }}</span>
+                        </label>
+                        <div id="langsContainer" class="mb-2">
+                            {% for lang in parsed.languages|default([]) %}
+                            <span class="badge bg-dark me-1 mb-1 editable-tag" data-field="langs">
+                                {{ lang }}
+                                <button type="button" class="btn-close btn-close-white ms-1"
+                                        style="font-size:0.5rem;" onclick="removeTag(this)"></button>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newLang"
+                                   placeholder="e.g. English, Spanish, Mandarin">
+                            <button type="button" class="btn btn-outline-dark"
+                                    onclick="addTag('langs', 'newLang', 'langsContainer', 'langCount')">
+                                <i class="bi bi-plus"></i> Add
+                            </button>
+                        </div>
+                        <input type="hidden" name="languages" id="langsHidden" value="">
+                    </div>
+
+                    <hr>
+
+                    <!-- Action buttons -->
+                    <div class="d-flex justify-content-between">
+                        <a href="/dashboard" class="btn btn-outline-secondary">
+                            <i class="bi bi-x-lg"></i> Cancel
+                        </a>
+                        <div>
+                            <button type="button" class="btn btn-outline-danger me-2"
+                                    onclick="if(confirm('Re-parse from original CV text? Your edits will be lost.')) window.location='/reparse-cv'">
+                                <i class="bi bi-arrow-counterclockwise"></i> Re-parse Original
+                            </button>
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-check-lg"></i> Save &amp; Finalize
+                            </button>
+                        </div>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    "use strict";
+
+    // ── Tag management (skills, keywords, roles, certs, languages) ──
+
+    // Make addTag and removeTag available to onclick handlers
+    window.removeTag = function(btn) {
+        var badge = btn.closest('.editable-tag');
+        var container = badge.parentElement;
+        badge.remove();
+        updateCount(container);
+    };
+
+    window.addTag = function(field, inputId, containerId, countId) {
+        var input = document.getElementById(inputId);
+        var container = document.getElementById(containerId);
+        var value = input.value.trim();
+
+        if (!value) return;
+
+        // Prevent duplicates
+        var existing = container.querySelectorAll('.editable-tag');
+        for (var i = 0; i < existing.length; i++) {
+            var text = existing[i].childNodes[0].textContent.trim();
+            if (text.toLowerCase() === value.toLowerCase()) {
+                input.value = '';
+                return;
+            }
+        }
+
+        var colorMap = {
+            'skills': 'bg-primary',
+            'keywords': 'bg-info text-dark',
+            'roles': 'bg-success',
+            'certs': 'bg-warning text-dark',
+            'langs': 'bg-dark',
+        }
+
+                var closeClass = (field === 'keywords' || field === 'certs')
+            ? 'btn-close' : 'btn-close btn-close-white';
+
+        var badge = document.createElement('span');
+        badge.className = 'badge ' + (colorMap[field] || 'bg-secondary') + ' me-1 mb-1 editable-tag';
+        badge.setAttribute('data-field', field);
+        badge.innerHTML = value +
+            ' <button type="button" class="' + closeClass + ' ms-1" ' +
+            'style="font-size:0.5rem;" onclick="removeTag(this)"></button>';
+
+        container.appendChild(badge);
+        input.value = '';
+        updateCount(container);
+        input.focus();
+    };
+
+    function updateCount(container) {
+        var countEl = document.getElementById(container.id.replace('Container', 'Count'));
+        if (countEl) {
+            countEl.textContent = container.querySelectorAll('.editable-tag').length;
+        }
+    }
+
+    // Enter key support for tag inputs
+    ['newSkill', 'newKeyword', 'newRole', 'newCert', 'newLang'].forEach(function(inputId) {
+        var input = document.getElementById(inputId);
+        if (!input) return;
+
+        var fieldMap = {
+            'newSkill': ['skills', 'skillsContainer', 'skillCount'],
+            'newKeyword': ['keywords', 'keywordsContainer', 'keywordCount'],
+            'newRole': ['roles', 'rolesContainer', 'roleCount'],
+            'newCert': ['certs', 'certsContainer', 'certCount'],
+            'newLang': ['langs', 'langsContainer', 'langCount'],
+        };
+
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var args = fieldMap[inputId];
+                window.addTag(args[0], inputId, args[1], args[2]);
+            }
+        });
+    });
+
+    // ── Experience management ─────────────────────────────────────
+
+    window.addExperience = function() {
+        var container = document.getElementById('experienceContainer');
+        var html =
+            '<div class="card mb-2 experience-entry">' +
+            '<div class="card-body py-2 px-3">' +
+            '<div class="row g-2">' +
+            '<div class="col-md-4">' +
+            '<input type="text" class="form-control form-control-sm exp-title" placeholder="Job Title">' +
+            '</div>' +
+            '<div class="col-md-4">' +
+            '<input type="text" class="form-control form-control-sm exp-company" placeholder="Company">' +
+            '</div>' +
+            '<div class="col-md-3">' +
+            '<input type="text" class="form-control form-control-sm exp-duration" placeholder="Duration">' +
+            '</div>' +
+            '<div class="col-md-1 text-end">' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" ' +
+            'onclick="this.closest(\'.experience-entry\').remove()">' +
+            '<i class="bi bi-trash"></i></button>' +
+            '</div></div></div></div>';
+        container.insertAdjacentHTML('beforeend', html);
+    };
+
+    // ── Education management ──────────────────────────────────────
+
+    window.addEducation = function() {
+        var container = document.getElementById('educationContainer');
+        var html =
+            '<div class="card mb-2 education-entry">' +
+            '<div class="card-body py-2 px-3">' +
+            '<div class="row g-2">' +
+            '<div class="col-md-4">' +
+            '<input type="text" class="form-control form-control-sm edu-degree" placeholder="Degree">' +
+            '</div>' +
+            '<div class="col-md-5">' +
+            '<input type="text" class="form-control form-control-sm edu-institution" placeholder="Institution">' +
+            '</div>' +
+            '<div class="col-md-2">' +
+            '<input type="text" class="form-control form-control-sm edu-year" placeholder="Year">' +
+            '</div>' +
+            '<div class="col-md-1 text-end">' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" ' +
+            'onclick="this.closest(\'.education-entry\').remove()">' +
+            '<i class="bi bi-trash"></i></button>' +
+            '</div></div></div></div>';
+        container.insertAdjacentHTML('beforeend', html);
+    };
+
+    // ── Collect all data into hidden fields before submit ─────────
+
+    function collectTags(containerId) {
+        var container = document.getElementById(containerId);
+        var tags = [];
+        container.querySelectorAll('.editable-tag').forEach(function(badge) {
+            var text = badge.childNodes[0].textContent.trim();
+            if (text) tags.push(text);
+        });
+        return tags;
+    }
+
+    function collectExperience() {
+        var entries = [];
+        document.querySelectorAll('.experience-entry').forEach(function(entry) {
+            var title = entry.querySelector('.exp-title');
+            var company = entry.querySelector('.exp-company');
+            var duration = entry.querySelector('.exp-duration');
+            if (title && (title.value.trim() || company.value.trim())) {
+                entries.push({
+                    title: title.value.trim(),
+                    company: company.value.trim(),
+                    duration: duration ? duration.value.trim() : '',
+                    description: '',
+                });
+            }
+        });
+        return entries;
+    }
+
+    function collectEducation() {
+        var entries = [];
+        document.querySelectorAll('.education-entry').forEach(function(entry) {
+            var degree = entry.querySelector('.edu-degree');
+            var institution = entry.querySelector('.edu-institution');
+            var year = entry.querySelector('.edu-year');
+            if (degree && (degree.value.trim() || institution.value.trim())) {
+                entries.push({
+                    degree: degree.value.trim(),
+                    institution: institution.value.trim(),
+                    year: year ? year.value.trim() : '',
+                });
+            }
+        });
+        return entries;
+    }
+
+    var profileForm = document.getElementById('profileForm');
+    if (profileForm) {
+        profileForm.addEventListener('submit', function(e) {
+            // Populate hidden fields with JSON data
+            document.getElementById('skillsHidden').value = JSON.stringify(collectTags('skillsContainer'));
+            document.getElementById('keywordsHidden').value = JSON.stringify(collectTags('keywordsContainer'));
+            document.getElementById('rolesHidden').value = JSON.stringify(collectTags('rolesContainer'));
+            document.getElementById('certsHidden').value = JSON.stringify(collectTags('certsContainer'));
+            document.getElementById('langsHidden').value = JSON.stringify(collectTags('langsContainer'));
+            document.getElementById('experienceHidden').value = JSON.stringify(collectExperience());
+            document.getElementById('educationHidden').value = JSON.stringify(collectEducation());
+
+            // Show spinner
+            var overlay = document.getElementById('spinnerOverlay');
+            var spinnerText = document.getElementById('spinnerText');
+            if (spinnerText) spinnerText.textContent = 'Saving and re-computing your profile...';
+            if (overlay) overlay.classList.add('active');
+        });
+    }
+
+})();
+</script>
+{% endblock %}

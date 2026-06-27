@@ -1,0 +1,77 @@
+app:
+  title: "Job Matching Agent"
+  host: "0.0.0.0"
+  port: 8000
+  debug: true
+
+scrapers:
+  # Mode options:
+  #   "auto"   — auto-detect API keys, fall back to demo scrapers
+  #   "manual" — use exactly what's listed in 'active' (existing behavior)
+  mode: "auto"
+
+  # Preferred order for auto-detection per source
+  # Auto mode tries each scraper in order, uses first one with valid keys
+  auto_preference:
+    indeed:
+      - indeed_rapidapi
+      - indeed_serpapi
+      - indeed
+    linkedin:
+      - linkedin_official
+      - linkedin_rapidapi
+      - linkedin
+
+  # Choose which scrapers to activate:
+  #   indeed_rapidapi  - Indeed via RapidAPI JSearch
+  #   indeed_serpapi   - Indeed via SerpAPI
+  #   linkedin_rapidapi - LinkedIn via RapidAPI JSearch
+  #   linkedin_official - LinkedIn via official API
+  #   indeed           - Demo/fallback Indeed scraper
+  #   linkedin         - Demo/fallback LinkedIn scraper
+  active:
+    - indeed
+    - linkedin
+
+  max_results_per_source: 20
+  cache_ttl_hours: 6
+  request_delay_seconds: 1.5
+
+  rapidapi:
+    jsearch_host: "jsearch.p.rapidapi.com"
+    jsearch_base_url: "https://jsearch.p.rapidapi.com"
+
+  serpapi:
+    base_url: "https://serpapi.com/search"
+
+  linkedin_official:
+    token_url: "https://www.linkedin.com/oauth/v2/accessToken"
+    jobs_url: "https://api.linkedin.com/v2/jobSearch"
+
+matching:
+  embedding_model: "text-embedding-3-small"
+  similarity_threshold: 0.55
+  keyword_weight: 0.3
+  semantic_weight: 0.7
+  categories:
+    fit_threshold: 0.75
+    stretch_threshold: 0.55
+  max_display_results: 50
+
+openai:
+  chat_model: "gpt-4o-mini"
+  temperature: 0.3
+  max_tokens: 2000
+
+reinforcement:
+  enabled: true
+  learning_rate: 0.02
+  min_threshold: 0.3
+  max_threshold: 0.95
+  feedback_window_days: 30
+
+logging:
+  level: "INFO"
+  max_bytes: 5242880
+  backup_count: 5
+  format: "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
